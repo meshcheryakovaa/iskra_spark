@@ -26,3 +26,14 @@ test('Calls send only expected fields and preserve publication text',async t=>{
  await rpc('tools/call',{name:'search_publications',arguments:{missing:true,op:'edit'}});
  assert.deepEqual(sent,[{op:'import',items},{op:'list',limit:10,missing:true}]);
 });
+test('Pages handoff is a separate authenticated action',async t=>{
+ const challenge='a'.repeat(64), headers={'X-Iskra-App':'1'};
+ assert.equal((await request('/authorize',{challenge})).status,403);
+ assert.equal((await request('/authorize',{challenge:'short'},headers)).status,400);
+ assert.equal((await request('/api',{op:'authorize',challenge},headers)).status,400);
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   assert.deepEqual(JSON.parse(init.body),{op:'authorize',challenge});
+   return Response.json({code:'test'});
+ });
+ assert.deepEqual(await (await request('/authorize',{challenge},headers)).json(),{code:'test'});
+});

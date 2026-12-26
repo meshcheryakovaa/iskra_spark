@@ -4,7 +4,7 @@
 
 ## Научная библиотека
 
-[Открыть личную библиотеку](https://iskra-spark-library.alexanderrichard00.chatgpt.site) · [Код приложения](./literature) · [Инструкция по импорту](./literature/README.md)
+[Открыть на GitHub Pages](https://meshcheryakovaa.github.io/iskra_spark/) · [Закрытая версия](https://iskra-spark-library.alexanderrichard00.chatgpt.site) · [Код приложения](./literature) · [Инструкция по импорту](./literature/README.md)
 
 В библиотеке можно искать работы по названию, DOI, авторам и тексту аннотации, фильтровать их по годам, журналам и темам, просматривать статистику и выгружать результаты в CSV или JSON. Доступ к рабочему приложению есть только у владельца.
 

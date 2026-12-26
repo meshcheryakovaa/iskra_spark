@@ -1,3 +1,20 @@
+const authorizePage=`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Вход в ИСКРУ</title><link rel="stylesheet" href="/style.css"></head>
+<body><main class="wrap"><div class="empty"><div class="brand">ИСКРА</div><br><h2>Открыть библиотеку на GitHub Pages?</h2>
+<p>На один час вы разрешите странице meshcheryakovaa.github.io/iskra_spark/<br>просмотр и редактирование публикаций в этой вкладке.</p>
+<div class="actions"><button id="go" class="primary">Продолжить</button><a href="/">Остаться здесь</a></div>
+<p role="alert" id="status"></p></div></main><script src="/authorize.js"></script></body></html>`;
+const authorizeScript=`
+const go=document.getElementById("go");
+go.onclick=async()=>{
+ go.disabled=true;
+ try{
+  const challenge=new URLSearchParams(location.search).get("challenge");
+  const response=await fetch("/authorize",{method:"POST",headers:{"X-Iskra-App":"1","Content-Type":"application/json"},body:JSON.stringify({challenge})});
+  if(!response.ok)throw Error();
+  const data=await response.json();
+  location.replace("https://meshcheryakovaa.github.io/iskra_spark/#code="+encodeURIComponent(data.code));
+ }catch{go.disabled=false;document.getElementById("status").textContent="Не удалось начать сеанс. Вернитесь на GitHub Pages и повторите вход."}
+};`;
 // The private Site authenticates both the browser and its ChatGPT plugin.
 // Only this worker has the secret for the isolated literature endpoint.
 const endpoint="https://chzdsaqvzptfbdwgxrqv.supabase.co/functions/v1/iskra-literature";
@@ -47,17 +64,25 @@ async function rpc(env,msg){
 }
 export default {async fetch(req,env){
  const url=new URL(req.url),path=url.pathname;
- if(path==="/mcp"||path==="/api"){
+ if(path==="/pages"||path==="/authorize.js"){
+   const html=path==="/pages";
+   return new Response(html?authorizePage:authorizeScript,{headers:{"Content-Type":(html?"text/html":"application/javascript")+"; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"}})
+ }
+ if(path==="/mcp"||path==="/api"||path==="/authorize"){
    if(req.method!=="POST")return new Response(null,{status:405,headers:{Allow:"POST"}});
    const origin=req.headers.get("origin");
    if(origin&&origin!==url.origin)return json({error:"Forbidden"},403);
-   if(path==="/api"&&req.headers.get("x-iskra-app")!=="1")return json({error:"Forbidden"},403);
+   if(path!=="/mcp"&&req.headers.get("x-iskra-app")!=="1")return json({error:"Forbidden"},403);
    if(!req.headers.get("content-type")?.startsWith("application/json"))return json({error:"JSON only"},415);
    const raw=await req.text();
    if(raw.length>1600000)return json({error:"Слишком большой запрос"},413);
    let body;
    try{body=JSON.parse(raw)}catch{return json({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Parse error"}},400)}
    if(path==="/mcp")return rpc(env,body);
+   if(path==="/authorize"){
+     if(!/^[a-f0-9]{64}$/.test(body?.challenge))return json({error:"Invalid challenge"},400);
+     try{return json(await db(env,{op:"authorize",challenge:body.challenge}))}catch{return json({error:"Connection failed"},502)}
+   }
    if(!["import","edit","list"].includes(body?.op))return json({error:"Invalid request"},400);
    try{return json(await db(env,body))}catch{return json({error:"Нет связи с библиотекой. Повторите запрос."},502)}
  }
